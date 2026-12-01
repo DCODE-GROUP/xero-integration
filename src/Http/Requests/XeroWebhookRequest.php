@@ -34,7 +34,7 @@ class XeroWebhookRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'events' => ['required', 'array'],
+            'events' => ['present', 'array'],
             'firstEventSequence' => ['required', 'integer'],
             'lastEventSequence' => ['required', 'integer'],
         ];
