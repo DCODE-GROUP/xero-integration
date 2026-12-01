@@ -2,6 +2,14 @@
 
 All notable changes to `xero-integration` will be documented in this file.
 
+## V0.0.19 - 2026-12-01
+
+### What's Changed
+
+* fix: accept empty events array in Xero webhook request by @jny986 in https://github.com/DCODE-GROUP/xero-integration/pull/30
+
+**Full Changelog**: https://github.com/DCODE-GROUP/xero-integration/compare/v0.0.18...V0.0.19
+
 ## v0.0.18 - 2026-11-27
 
 ### What's Changed
