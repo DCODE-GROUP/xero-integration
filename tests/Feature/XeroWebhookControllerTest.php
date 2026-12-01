@@ -73,6 +73,17 @@ test('returns 200 for a webhook with a valid signature', function () {
         ->assertStatus(200);
 });
 
+test('returns 200 for an intent-to-receive webhook with empty events', function () {
+    Queue::fake();
+
+    $payload = ['events' => [], 'firstEventSequence' => 0, 'lastEventSequence' => 0, 'entropy' => 'abc'];
+    $body = json_encode($payload, JSON_THROW_ON_ERROR);
+    $signature = base64_encode(hash_hmac('sha256', $body, $this->webhookSecret, true));
+
+    postWebhookRoute($this, $payload, $signature)
+        ->assertStatus(200);
+});
+
 test('returns 401 for a webhook with an invalid signature', function () {
     postWebhookRoute($this, webhookPayload(), 'invalid-signature')
         ->assertStatus(401);
