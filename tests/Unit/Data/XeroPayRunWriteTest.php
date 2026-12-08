@@ -118,7 +118,7 @@ test('creating a pay run lists only the calendar\'s draft pay runs', function ()
 
     XeroPayRunData::forCalendar('11111111-1111-4111-8111-111111111111')->createInXero();
 
-    $mock->assertSent(fn (ListXeroRecordsRequest $request): bool => $request->query()->get('where') === 'PayrollCalendarID=Guid("11111111-1111-4111-8111-111111111111") AND PayRunStatus=="DRAFT"');
+    $mock->assertSent(fn (mixed $request): bool => $request instanceof ListXeroRecordsRequest && $request->query()->get('where') === 'PayrollCalendarID=Guid("11111111-1111-4111-8111-111111111111") AND PayRunStatus=="DRAFT"');
 });
 
 test('creating a pay run throws when the pay run already exists in Xero', function () {
