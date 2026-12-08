@@ -268,7 +268,8 @@ class XeroTimesheetData extends AbstractXeroData implements HasXeroEndpoint
      * The calls that make the timesheet's lines in Xero match this timesheet: one line per date and earnings rate.
      *
      * Lines are created and updated before any are deleted, so a failure part way leaves extra hours rather than
-     * missing ones.
+     * missing ones. Existing 0-unit lines (zero-fill filler from earlier versions) are never deleted: they add no
+     * hours, and deleting them would revert an unchanged Approved timesheet to Draft.
      *
      * @param  Collection<int, XeroTimesheetLineData>  $existingLines
      * @return list<array{0: string, 1: array<int, string>, 2: array<string, mixed>}> Method, path segments and body of each call, in order.
@@ -287,7 +288,9 @@ class XeroTimesheetData extends AbstractXeroData implements HasXeroEndpoint
                 $lineSegments = [$id, 'Lines', (string) $line->timesheetLineID];
 
                 if ($wanted === null || $index > 0) {
-                    $deletions[] = ['DELETE', $lineSegments, []];
+                    if (abs($line->numberOfUnits) > 0.00001) {
+                        $deletions[] = ['DELETE', $lineSegments, []];
+                    }
                 } elseif (abs($line->numberOfUnits - $wanted->numberOfUnits) > 0.00001) {
                     $changes[] = ['PUT', $lineSegments, $wanted->toXeroPayload()];
                 }

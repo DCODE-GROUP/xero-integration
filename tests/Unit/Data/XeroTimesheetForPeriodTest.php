@@ -333,6 +333,34 @@ test('an unchanged re-send leaves an approved timesheet approved and sends nothi
         ->and($timesheet->timesheetID)->toBe(EXISTING_ID);
 });
 
+test('legacy 0-unit filler lines are not deleted, so an unchanged approved timesheet stays approved', function () {
+    $log = [];
+    fakeXero(xeroTimesheet('Approved', [
+        xeroLine('l-1', '2026-11-03', 8),
+        xeroLine('l-2', '2026-11-04', 0),
+        xeroLine('l-3', '2026-11-05', 0, 'rate-2'),
+    ]), $log);
+
+    $timesheet = periodTimesheet(['2026-11-03' => 8]);
+    $timesheet->sendToXero();
+
+    expect(collect($log)->contains(fn ($entry) => preg_match('/^(PUT|POST|DELETE|CREATE)/', $entry)))->toBeFalse()
+        ->and($timesheet->status)->toBe(XeroTimesheetStatusEnum::APPROVED);
+});
+
+test('legacy 0-unit lines are left in place while other lines still change', function () {
+    $log = [];
+    fakeXero(xeroTimesheet('Draft', [
+        xeroLine('l-1', '2026-11-03', 8),
+        xeroLine('l-2', '2026-11-04', 0),
+        xeroLine('l-3', '2026-11-05', 4),
+    ]), $log);
+
+    periodTimesheet(['2026-11-03' => 8])->sendToXero();
+
+    expect(collect($log)->filter(fn ($entry) => preg_match('/^(PUT|POST|DELETE|CREATE)/', $entry))->values()->all())->toBe(['DELETE {id}/Lines/l-3']);
+});
+
 test('an unchanged re-send with an explicit Approved status approves a draft timesheet', function () {
     $log = [];
     fakeXero(xeroTimesheet('Draft', [xeroLine('l-1', '2026-11-03', 8)]), $log);
