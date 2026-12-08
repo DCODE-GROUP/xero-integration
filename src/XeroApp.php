@@ -39,6 +39,7 @@ use XeroPHP\Application;
  * @method XeroIntegration earnings_rate_au()
  * @method XeroIntegration payroll_calendar_au()
  * @method XeroIntegration pay_run_au()
+ * @method XeroIntegration payslip_au()
  */
 class XeroApp extends Application
 {

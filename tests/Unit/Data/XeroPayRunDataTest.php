@@ -4,6 +4,7 @@ use Carbon\Carbon;
 use Dcodegroup\XeroIntegration\Data\PayrollAU\XeroPayrollCalendarData;
 use Dcodegroup\XeroIntegration\Data\PayrollAU\XeroPayRunData;
 use Dcodegroup\XeroIntegration\Enums\XeroApiEnum;
+use Dcodegroup\XeroIntegration\Enums\XeroPayRunStatusEnum;
 use Dcodegroup\XeroIntegration\Enums\XeroRelationshipsEnum;
 use Dcodegroup\XeroIntegration\Http\Saloon\Requests\ListXeroRecordsRequest;
 use Dcodegroup\XeroIntegration\Models\XeroToken;
@@ -39,7 +40,7 @@ test('maps pay run dates totals and payslips', function () {
         'Payslips' => [['PayslipID' => 'payslip-1']],
     ]);
 
-    expect($data->PayRunStatus)->toBe('POSTED')
+    expect($data->PayRunStatus)->toBe(XeroPayRunStatusEnum::POSTED)
         ->and($data->PayRunPeriodStartDate->toDateString())->toBe('2026-11-02')
         ->and($data->PayRunPeriodEndDate->toDateString())->toBe('2026-11-08')
         ->and($data->PaymentDate->toDateString())->toBe('2026-11-12')
@@ -63,9 +64,13 @@ test('maps a summary with missing optional fields', function () {
         ->and($data->Payslips)->toBeNull();
 });
 
-test('pay runs are read only', function () {
-    (new XeroPayRunData('run-1', '11111111-1111-4111-8111-111111111111'))->toXeroArray();
-})->throws(LogicException::class, 'read-only');
+test('the create payload holds the calendar and only the dates that are set', function () {
+    $calendar = '11111111-1111-4111-8111-111111111111';
+
+    expect(XeroPayRunData::forCalendar($calendar)->toXeroArray())->toBe(['PayrollCalendarID' => $calendar])
+        ->and(XeroPayRunData::forCalendar($calendar, paymentDate: Carbon::parse('2026-11-12'))->toXeroArray())
+        ->toBe(['PayrollCalendarID' => $calendar, 'PaymentDate' => '2026-11-12']);
+});
 
 test('pay runs use direct API mapping', function () {
     XeroPayRunData::fromXero(new PayRun);
