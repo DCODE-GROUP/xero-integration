@@ -74,9 +74,9 @@ class XeroTimesheetData extends AbstractXeroData implements HasXeroEndpoint
      * Build a timesheet for one pay period on the given (already resolved) earnings rate.
      *
      * There is one line per day with hours, in date order. Hours are rounded to 2 decimals and days without
-     * hours get no line.
+     * hours get no line. Negative hours are treated as zero, so they never reduce the hours logged on the same day.
      *
-     * @param  array<string, int|float>  $hoursByDate  Hours keyed by Y-m-d date.
+     * @param  array<string, int|float>  $hoursByDate  Hours keyed by Y-m-d date. Values for the same calendar day are totalled, including keys in different formats that resolve to the same date (e.g. '2026-11-03' and '2026-11-03 00:00:00'). Dedupe before calling if such entries describe the same hours rather than separate ones.
      *
      * @throws XeroValidationException When there are no hours, or a date falls outside the period.
      */
@@ -109,7 +109,7 @@ class XeroTimesheetData extends AbstractXeroData implements HasXeroEndpoint
             }
 
             $key = $day->toDateString();
-            $hoursByDay[$key] = ($hoursByDay[$key] ?? 0) + (float) $hours;
+            $hoursByDay[$key] = ($hoursByDay[$key] ?? 0) + max(0.0, (float) $hours);
         }
 
         ksort($hoursByDay);

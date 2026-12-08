@@ -123,11 +123,29 @@ test('forPeriod rounds hours to 2 decimals and totals hours given for the same d
         ->and($timesheet->timesheetLines->first()->numberOfUnits)->toBe(3.13);
 });
 
+test('forPeriod totals hours for the same day under different key formats', function () {
+    $timesheet = periodTimesheet(['2026-11-03' => 3, '2026-11-03 00:00:00' => 2.5]);
+
+    expect($timesheet->timesheetLines)->toHaveCount(1)
+        ->and($timesheet->timesheetLines->first()->numberOfUnits)->toBe(5.5);
+});
+
 test('forPeriod skips days with no hours', function () {
     $timesheet = periodTimesheet(['2026-11-03' => 0, '2026-11-04' => 4]);
 
     expect($timesheet->timesheetLines->pluck('numberOfUnits')->all())->toBe([4.0]);
 });
+
+test('forPeriod treats negative hours as zero when totalling a day', function () {
+    $timesheet = periodTimesheet(['2026-11-03 08:00' => 8, '2026-11-03 13:00' => -2]);
+
+    expect($timesheet->timesheetLines)->toHaveCount(1)
+        ->and($timesheet->timesheetLines->first()->numberOfUnits)->toBe(8.0);
+});
+
+test('forPeriod rejects a timesheet with only negative hours', function () {
+    periodTimesheet(['2026-11-03' => -2]);
+})->throws(XeroValidationException::class, 'at least one day with hours above zero');
 
 test('forPeriod rejects dates outside the period', function (string $date) {
     periodTimesheet([$date => 8]);
