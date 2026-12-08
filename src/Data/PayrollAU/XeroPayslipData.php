@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Dcodegroup\XeroIntegration\Contracts\XeroGateway;
 use Dcodegroup\XeroIntegration\Data\AbstractXeroData;
 use Dcodegroup\XeroIntegration\Data\Contracts\HasXeroEndpoint;
+use Dcodegroup\XeroIntegration\Data\Traits\ReadsFromXeroApi;
 use Dcodegroup\XeroIntegration\Enums\XeroApiEnum;
 use Dcodegroup\XeroIntegration\Enums\XeroRelationshipsEnum;
 use Dcodegroup\XeroIntegration\Exceptions\XeroIntegrationException;
@@ -18,12 +19,15 @@ use XeroPHP\Remote\Model as XeroModel;
 /**
  * A Xero AU payslip. Only the line collections can be changed, and only while the pay run is a draft.
  *
- * Xero replaces each line collection that is sent, so send every line you want to keep. Lines are kept as
+ * Xero replaces each line collection that is sent, so an update sends only the collections changed since the
+ * payslip was loaded, and each sent collection must hold every line you want to keep. Lines are kept as
  * plain arrays in Xero's own shape. Xero rejects an edit to a posted pay run, and that surfaces as a
  * XeroValidationException.
  */
 class XeroPayslipData extends AbstractXeroData implements HasXeroEndpoint
 {
+    use ReadsFromXeroApi;
+
     /**
      * The line collections Xero lets you change on a payslip.
      *
@@ -37,6 +41,13 @@ class XeroPayslipData extends AbstractXeroData implements HasXeroEndpoint
         'SuperannuationLines',
         'ReimbursementLines',
     ];
+
+    /**
+     * The line collection values as Xero last returned them, keyed by collection name.
+     *
+     * @var array<string, array<int, array<string, mixed>>|null>
+     */
+    private array $loadedLineCollections = [];
 
     public function __construct(
         public string $PayslipID,
@@ -81,12 +92,22 @@ class XeroPayslipData extends AbstractXeroData implements HasXeroEndpoint
 
     /**
      * Xero returns a single payslip as an object, not a one-item list, so it is read through an action call.
+     *
+     * @throws XeroIntegrationException When Xero fails with anything other than not found.
      */
     public static function find(string $xeroId): ?self
     {
-        $record = static::unwrap(app(XeroGateway::class)->action(static::getXeroEndpoint(), 'GET', [$xeroId]));
+        try {
+            $record = static::unwrap(app(XeroGateway::class)->action(static::getXeroEndpoint(), 'GET', [$xeroId]));
+        } catch (XeroIntegrationException $exception) {
+            if (str_contains($exception->getMessage(), 'with status 404')) {
+                return null;
+            }
 
-        return $record === null ? null : static::fromXeroArray($record);
+            throw $exception;
+        }
+
+        return $record === null ? null : static::fromXeroArray($record)->rememberLoadedLineCollections();
     }
 
     /**
@@ -107,15 +128,12 @@ class XeroPayslipData extends AbstractXeroData implements HasXeroEndpoint
             throw new XeroIntegrationException('Xero did not return the updated payslip.');
         }
 
-        $saved = static::fromXeroArray($record);
-
-        foreach (get_object_vars($saved) as $property => $value) {
-            $this->{$property} = $value;
-        }
+        $this->adopt(static::fromXeroArray($record));
     }
 
     /**
-     * The update body: the payslip ID and each line collection that is set.
+     * The update body: the payslip ID and each line collection that is set and differs from the loaded value.
+     * An explicit empty array that differs from the loaded value is sent, which clears that collection.
      *
      * @return array<string, mixed>
      */
@@ -124,12 +142,28 @@ class XeroPayslipData extends AbstractXeroData implements HasXeroEndpoint
         $payload = ['PayslipID' => $this->PayslipID];
 
         foreach (static::LINE_COLLECTIONS as $collection) {
-            if ($this->{$collection} !== null) {
-                $payload[$collection] = array_values($this->{$collection});
+            $lines = $this->{$collection};
+
+            if ($lines === null || $lines === ($this->loadedLineCollections[$collection] ?? null)) {
+                continue;
             }
+
+            $payload[$collection] = array_values($lines);
         }
 
         return $payload;
+    }
+
+    /**
+     * Record the current line collections as the loaded values, so only later changes are sent.
+     */
+    protected function rememberLoadedLineCollections(): static
+    {
+        foreach (static::LINE_COLLECTIONS as $collection) {
+            $this->loadedLineCollections[$collection] = $this->{$collection};
+        }
+
+        return $this;
     }
 
     public function toXeroArray(): array
@@ -138,19 +172,23 @@ class XeroPayslipData extends AbstractXeroData implements HasXeroEndpoint
     }
 
     /**
-     * @param  array<string, mixed>  $payload
-     */
-    public static function fromXeroArray(array $payload): self
-    {
-        return static::factory()->withoutMagicalCreation()->from($payload);
-    }
-
-    /**
      * @throws LogicException Payslips are read through the direct API. Use fromXeroArray().
      */
     public static function fromXero(XeroModel $xeroObject): self
     {
         throw new LogicException('Payslips are read through the direct API. Use fromXeroArray().');
+    }
+
+    /**
+     * Take Xero's values from a saved payslip.
+     */
+    protected function adopt(self $saved): void
+    {
+        foreach (get_object_vars($saved) as $property => $value) {
+            $this->{$property} = $value;
+        }
+
+        $this->rememberLoadedLineCollections();
     }
 
     /**

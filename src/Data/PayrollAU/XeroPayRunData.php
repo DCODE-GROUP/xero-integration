@@ -14,12 +14,12 @@ use Dcodegroup\XeroIntegration\Enums\XeroRelationshipsEnum;
 use Dcodegroup\XeroIntegration\Exceptions\XeroIntegrationException;
 use Dcodegroup\XeroIntegration\Exceptions\XeroValidationException;
 use Dcodegroup\XeroIntegration\Http\Saloon\Endpoints\XeroEndpoint;
+use Dcodegroup\XeroIntegration\Services\Casts\TolerantEnumCast;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use LogicException;
 use Spatie\LaravelData\Attributes\WithCast;
 use Spatie\LaravelData\Casts\DateTimeInterfaceCast;
-use Spatie\LaravelData\Casts\EnumCast;
 use XeroPHP\Remote\Model as XeroModel;
 
 /**
@@ -33,7 +33,7 @@ class XeroPayRunData extends AbstractXeroData implements HasXeroEndpoint, ListsX
     public function __construct(
         public string $PayRunID,
         public string $PayrollCalendarID,
-        #[WithCast(EnumCast::class)]
+        #[WithCast(TolerantEnumCast::class, XeroPayRunStatusEnum::class)]
         public ?XeroPayRunStatusEnum $PayRunStatus = null,
         #[WithCast(DateTimeInterfaceCast::class, format: ['Y-m-d\TH:i:s', 'Y-m-d'], timeZone: 'UTC')]
         public ?Carbon $PayRunPeriodStartDate = null,
@@ -102,18 +102,20 @@ class XeroPayRunData extends AbstractXeroData implements HasXeroEndpoint, ListsX
      * Only one draft is allowed per payroll calendar here. An existing draft whose dates match the ones set on
      * this pay run is adopted instead of creating another. Dates that are not set are not compared.
      *
+     * @return bool True when a new draft was created, false when an existing draft was adopted.
+     *
      * @throws LogicException When the pay run already exists in Xero.
      * @throws XeroIntegrationException When a draft with different dates already exists for the calendar.
      * @throws XeroValidationException When Xero rejects the pay run.
      * @throws LockTimeoutException When another create for the same calendar holds the lock for over 30 seconds.
      */
-    public function createInXero(): void
+    public function createInXero(): bool
     {
         if ($this->PayRunID !== '') {
             throw new LogicException("The pay run {$this->PayRunID} already exists in Xero.");
         }
 
-        Cache::lock($this->lockKey(), 300)->block(30, function (): void {
+        return Cache::lock($this->lockKey(), 300)->block(30, function (): bool {
             $draft = $this->findExistingDraft();
 
             if ($draft !== null) {
@@ -123,10 +125,12 @@ class XeroPayRunData extends AbstractXeroData implements HasXeroEndpoint, ListsX
 
                 $this->adopt($draft);
 
-                return;
+                return false;
             }
 
             $this->adopt(static::fromXeroArray($this->gateway()->save(static::getXeroEndpoint(), $this->toXeroPayload())));
+
+            return true;
         });
     }
 
@@ -143,7 +147,7 @@ class XeroPayRunData extends AbstractXeroData implements HasXeroEndpoint, ListsX
 
         $this->adopt(static::fromXeroArray($this->gateway()->save(
             static::getXeroEndpoint(),
-            ['PayRunStatus' => XeroPayRunStatusEnum::POSTED->value],
+            ['PayRunID' => $this->PayRunID, 'PayRunStatus' => XeroPayRunStatusEnum::POSTED->value],
             $this->PayRunID,
         )));
     }
@@ -178,8 +182,10 @@ class XeroPayRunData extends AbstractXeroData implements HasXeroEndpoint, ListsX
 
     protected function findExistingDraft(): ?self
     {
-        return static::list(['PayrollCalendarID' => $this->PayrollCalendarID])
-            ->first(fn (self $payRun): bool => $payRun->PayRunStatus === XeroPayRunStatusEnum::DRAFT);
+        return static::list([
+            'PayrollCalendarID' => $this->PayrollCalendarID,
+            'PayRunStatus' => XeroPayRunStatusEnum::DRAFT->value,
+        ])->first(fn (self $payRun): bool => $payRun->PayRunStatus === XeroPayRunStatusEnum::DRAFT);
     }
 
     protected function hasSameDatesAs(self $other): bool
