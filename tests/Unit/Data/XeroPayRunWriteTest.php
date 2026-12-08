@@ -1,0 +1,3 @@
+    $mock->assertSentCount(0);
+});
+mcp__plugin_context-mode_context-mode__ctx_search({queries:["/Users/jny986/orca/workspaces/xero-integration/driftfish/tests/Unit/Data/XeroPayRunWriteTest.php"], source:"sk"}) searches the whole output (7532 B). Or run: node '/Users/jny986/.local/share/cps/profiles/work/claude/plugins/cache/context-mode/context-mode/2.2.4/search.mjs' sk '/Users/jny986/orca/workspaces/xero-integration/driftfish/tests/Unit/Data/XeroPayRunWriteTest.php' '/Users/jny986/orca/workspaces/xero-integration/driftfish'

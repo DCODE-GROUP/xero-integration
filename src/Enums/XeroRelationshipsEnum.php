@@ -24,6 +24,7 @@ use XeroPHP\Models\PayrollAU\LeaveApplication as LeaveApplicationAU;
 use XeroPHP\Models\PayrollAU\PayItem as PayItemAU;
 use XeroPHP\Models\PayrollAU\PayrollCalendar as PayrollCalendarAU;
 use XeroPHP\Models\PayrollAU\PayRun as PayRunAU;
+use XeroPHP\Models\PayrollAU\Payslip as PayslipAU;
 use XeroPHP\Models\PayrollAU\Timesheet as TimesheetAU;
 use XeroPHP\Models\PayrollAU\Timesheet\TimesheetLine as TimesheetLineAU;
 
@@ -54,6 +55,7 @@ enum XeroRelationshipsEnum: string
     case EARNINGS_RATE_AU = 'earnings_rate_au';
     case PAYROLL_CALENDAR_AU = 'payroll_calendar_au';
     case PAY_RUN_AU = 'pay_run_au';
+    case PAYSLIP_AU = 'payslip_au';
 
     public function getModelClass(): string
     {
@@ -82,6 +84,7 @@ enum XeroRelationshipsEnum: string
             self::EARNINGS_RATE_AU => PayItemAU::class,
             self::PAYROLL_CALENDAR_AU => PayrollCalendarAU::class,
             self::PAY_RUN_AU => PayRunAU::class,
+            self::PAYSLIP_AU => PayslipAU::class,
         };
     }
 
