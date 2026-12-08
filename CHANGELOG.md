@@ -2,6 +2,15 @@
 
 All notable changes to `xero-integration` will be documented in this file.
 
+## v0.0.20 - 2026-12-08
+
+### What's Changed
+
+* feat: create and post Xero AU pay runs and edit payslips (DCO-15) by @jny986 in https://github.com/DCODE-GROUP/xero-integration/pull/32
+* fix: skip timesheet days without hours instead of zero-filling by @jny986 in https://github.com/DCODE-GROUP/xero-integration/pull/31
+
+**Full Changelog**: https://github.com/DCODE-GROUP/xero-integration/compare/V0.0.19...v0.0.20
+
 ## Unreleased
 
 ### Added
