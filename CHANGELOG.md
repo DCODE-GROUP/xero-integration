@@ -2,6 +2,16 @@
 
 All notable changes to `xero-integration` will be documented in this file.
 
+## Unreleased
+
+### Added
+
+* `XeroPayRunData::createInXero()` returns `true` when it created a draft and `false` when it adopted an existing one.
+
+### Breaking changes
+
+* `XeroPayRunData::$PayRunStatus` is now a `XeroPayRunStatusEnum` instead of a string. Compare with `XeroPayRunStatusEnum::POSTED` rather than `'POSTED'`, or use `->value` for the string. A status Xero adds later hydrates as `null` rather than failing the list.
+
 ## V0.0.19 - 2026-12-01
 
 ### What's Changed
